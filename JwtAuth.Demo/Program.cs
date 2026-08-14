@@ -1,5 +1,6 @@
 using System.Text;
 using JwtAuth.Demo.Authentication;
+using JwtAuth.Demo.Endpoints;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 
@@ -45,33 +46,6 @@ var app = builder.Build();
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapPost("/login", (
-    LoginRequest request,
-    JwtTokenGenerator jwtTokenGenerator) =>
-{
-    if (request.Username != "Ahmed" || request.Password != "123456")
-    {
-        return Results.Unauthorized();
-    }
-
-    var token = jwtTokenGenerator.GenerateToken(request.Username);
-
-    return Results.Ok(new
-    {
-        Token = token
-    });
-});
-
-app.MapGet("/welcome", () =>
-    {
-        return Results.Ok(new
-        {
-            Message = "Welcome! You are authorized.",
-            Date = DateTime.UtcNow
-        });
-    })
-    .RequireAuthorization();
+app.MapAuthEndpoints();
 
 app.Run();
-
-record LoginRequest(string Username, string Password);
