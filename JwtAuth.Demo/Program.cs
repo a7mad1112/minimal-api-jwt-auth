@@ -1,4 +1,18 @@
+using JwtAuth.Demo.Authentication;
+
 var builder = WebApplication.CreateBuilder(args);
+
+var jwtGenerator = new JwtTokenGenerator(builder.Configuration);
+
+var token = jwtGenerator.GenerateToken("Ahmed");
+
+Console.WriteLine("Generated Token:");
+Console.WriteLine(token);
+
+Console.WriteLine();
+Console.WriteLine($"Valid token: {jwtGenerator.ValidateToken(token)}");
+Console.WriteLine(
+    $"Invalid token: {jwtGenerator.ValidateToken("not-a-real-token")}");
 
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
