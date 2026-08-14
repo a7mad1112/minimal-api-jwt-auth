@@ -1,0 +1,33 @@
+@baseUrl = http://localhost:5076
+
+### Login - valid credentials
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{
+  "username": "Ahmed",
+  "password": "123456"
+}
+
+> {%
+    client.global.set("auth_token", response.body.token);
+%}
+
+
+### Login - invalid credentials
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{
+  "username": "Ahmed",
+  "password": "wrong-password"
+}
+
+
+### Welcome - without token
+GET {{baseUrl}}/welcome
+
+
+### Welcome - with valid token
+GET {{baseUrl}}/welcome
+Authorization: Bearer {{auth_token}}

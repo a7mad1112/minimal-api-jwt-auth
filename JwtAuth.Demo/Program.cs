@@ -1,55 +1,77 @@
+using System.Text;
 using JwtAuth.Demo.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var jwtGenerator = new JwtTokenGenerator(builder.Configuration);
+var issuer = builder.Configuration["Jwt:Issuer"]
+             ?? throw new InvalidOperationException("JWT issuer is missing.");
 
-var token = jwtGenerator.GenerateToken("Ahmed");
+var audience = builder.Configuration["Jwt:Audience"]
+               ?? throw new InvalidOperationException("JWT audience is missing.");
 
-Console.WriteLine("Generated Token:");
-Console.WriteLine(token);
+var secretKey = builder.Configuration["Jwt:SecretKey"]
+                ?? throw new InvalidOperationException("JWT secret key is missing.");
 
-Console.WriteLine();
-Console.WriteLine($"Valid token: {jwtGenerator.ValidateToken(token)}");
-Console.WriteLine(
-    $"Invalid token: {jwtGenerator.ValidateToken("not-a-real-token")}");
+builder.Services.AddSingleton<JwtTokenGenerator>();
 
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = issuer,
+
+            ValidateAudience = true,
+            ValidAudience = audience,
+
+            ValidateLifetime = true,
+
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(
+                Encoding.UTF8.GetBytes(secretKey)),
+
+            ClockSkew = TimeSpan.Zero
+        };
+    });
+
+builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapPost("/login", (
+    LoginRequest request,
+    JwtTokenGenerator jwtTokenGenerator) =>
 {
-    app.MapOpenApi();
-}
-
-app.UseHttpsRedirection();
-
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
-
-app.MapGet("/weatherforecast", () =>
+    if (request.Username != "Ahmed" || request.Password != "123456")
     {
-        var forecast = Enumerable.Range(1, 5).Select(index =>
-                new WeatherForecast
-                (
-                    DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-                    Random.Shared.Next(-20, 55),
-                    summaries[Random.Shared.Next(summaries.Length)]
-                ))
-            .ToArray();
-        return forecast;
+        return Results.Unauthorized();
+    }
+
+    var token = jwtTokenGenerator.GenerateToken(request.Username);
+
+    return Results.Ok(new
+    {
+        Token = token
+    });
+});
+
+app.MapGet("/welcome", () =>
+    {
+        return Results.Ok(new
+        {
+            Message = "Welcome! You are authorized.",
+            Date = DateTime.UtcNow
+        });
     })
-    .WithName("GetWeatherForecast");
+    .RequireAuthorization();
 
 app.Run();
 
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
+record LoginRequest(string Username, string Password);
